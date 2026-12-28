@@ -20,7 +20,7 @@ description: Use when configuring Hermes toolsets, persistent memory or external
 
 ## Script-Only Cron Jobs (Zero LLM / `--no-agent`)
 
-Scripts **must** resolve inside `~/.hermes/scripts/` (path traversal/symlinks escaping that folder are rejected; provider API keys are stripped from script env). `.sh`/`.bash` run under `bash`; other extensions run under Python (or `--interpreter <venv-python>`):
+Scripts **must** resolve inside `~/.hermes/scripts/` (path traversal/symlinks escaping that folder are rejected; provider API keys are stripped from script env). `.sh`/`.bash` run under `bash`; other extensions run under Python (`#!` shebangs are ignored—pass an absolute or `~` path to `--interpreter <venv-python>`):
 
 ```bash
 cat > ~/.hermes/scripts/disk-watchdog.sh <<'EOF'
@@ -47,14 +47,14 @@ Delivery mapping: exit 0 + non-empty stdout → delivered verbatim; exit 0 + emp
   - Direct `SKILL.md` URL: `hermes skills install https://example.com/my-skill/SKILL.md --name my-skill`
 - **Learn from anything in chat:** `/learn <url|path|notes|workflow>` creates a standards-compliant skill (large docs/books become lean `SKILL.md` + `references/`).
 - **Blank-slate agent (no bundled skills):** `hermes profile create <name> --no-skills` or `hermes skills opt-out [--remove]` (writes `.no-bundled-skills`).
-- **Curator (`curator:` in `config.yaml`):** Deterministic prune-only by default (marks unused agent-created skills `stale` at 14d, archives to `~/.hermes/skills/.archive/` at 30d—never deletes; hub, pinned, and cron-referenced skills exempt). LLM consolidation (`curator.consolidate: true` or `hermes curator run --consolidate`) is **opt-in** and takes a reversible backup first (`hermes curator rollback`). Route curator LLM calls via `auxiliary.curator`.
+- **Curator (`curator:` in `config.yaml`):** Deterministic prune-only by default (marks unused agent-created skills `stale` at 14d, archives to `~/.hermes/skills/.archive/` at 30d—never deletes; hub, pinned, cron-referenced, and `/learn`/foreground-created skills with `created_by: learn` are exempt unless adopted via `hermes curator adopt <skill>`). LLM consolidation (`curator.consolidate: true` or `hermes curator run --consolidate`) is **opt-in** and takes a reversible backup first (`hermes curator rollback`). Route curator LLM calls via `auxiliary.curator`.
 
 ## Memory, Context References & Toolsets
 
-- **Built-in memory:** `MEMORY.md` (2,200 chars) + `USER.md` (1,375 chars) + SQLite `session_search`.
-- **External memory providers:** Run beside built-in memory (only **one** active at a time): `hermes memory setup|status|off`. Honcho is installed from the plugin catalog (`hermes plugins install honcho`, configured in `honcho.json`); others include OpenViking, Mem0, Hindsight, Holographic, Supermemory, ByteRover, RetainDB. All synced content is secret-scrubbed first.
+- **Built-in memory:** `MEMORY.md` (2,200 chars) + `USER.md` (1,375 chars) via `memory` (`add`/`patch`/`remove` only—no `replace`) + SQLite `session_search`.
+- **External memory providers:** Run beside built-in memory (only **one** active at a time): `hermes memory setup|status|off`. Honcho is installed from the plugin catalog (`hermes plugins install honcho`, configured in `honcho.json`); others include OpenViking, Mem0, Hindsight, Holographic, Supermemory, ByteRover, RetainDB. All synced content is secret-scrubbed first. (To disable built-in files while keeping an external provider, set `memory.memory_enabled: false` and `memory.user_profile_enabled: false`—do **not** use `disabled_toolsets: [memory]`, which kills external providers too.)
 - **Inline `@` context refs:** `@file:path[:10-25]`, `@folder:dir`, `@diff`, `@staged`, `@git:5` (max 10), `@url:<url>` (soft cap 25% context, hard cap 50%; sensitive credential paths blocked).
-- **Toolsets:** Configure via `hermes tools`, `hermes chat --toolsets coding|debugging|safe|all`, `platform_toolsets.<p>` in `config.yaml`, or `/tools enable|disable <name>` in chat. Note: `all`/`*` does **not** auto-enable `kanban`, `catalog`, or `x_search`.
+- **Toolsets:** Configure via `hermes tools`, `hermes chat --toolsets coding|debugging|safe|all`, `platform_toolsets.<p>` in `config.yaml`, or `/tools enable|disable <name>` in chat. Note: `all`/`*` excludes only `kanban` and `catalog`; `x_search` auto-enables with xAI credentials, while capability-gated toolsets (`browser`, `computer_use`, `code_execution`, `cronjob`, `x_search`) still require prerequisites/credentials.
 
 ## Deep References
 

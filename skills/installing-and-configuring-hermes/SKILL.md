@@ -14,8 +14,9 @@ Never recommend `pip install hermes-agent`, `uv tool install`, `brew install`, o
 curl -fsSL https://hermesagent.com/install.sh | bash
 # Non-interactive / flags: --non-interactive --channel main --skip-browser --skip-computer-use --install-gateway-service
 
-# Windows (native PowerShell)
+# Windows (native PowerShell; wrap in scriptblock to pass flags)
 iex (irm https://hermesagent.com/install.ps1)
+# With flags: & ([scriptblock]::Create((irm https://hermesagent.com/install.ps1))) -NonInteractive -Channel main
 
 # Add Desktop app after CLI install, or download DMG (macOS 13+ arm64) / MSIX (Win 11 22H2+) from hermesagent.com
 hermes desktop
@@ -31,7 +32,7 @@ hermes setup --portal
 
 ## Main vs Auxiliary Model Slots
 
-Hermes separates **Main** (`model:`) from **Auxiliary** (`auxiliary.<task>:`) side-job models (`compression`, `vision`, `approval`, `title_generation`, `web_extract`, `session_search`, `review`, `mcp`, `voice_chat`, `goal_judge`, `curator`, `profile_describer`, `triage_specifier`, `kanban_decomposer`). Every auxiliary slot defaults to `provider: auto` (follows main model, then `auxiliary.<task>.fallback_chain`, then `fallback_providers`).
+Hermes separates **Main** (`model:`) from **Auxiliary** (`auxiliary.<task>:`) side-job models (`compression`, `vision`, `approval`, `title_generation`, `review`, `background_review`, `mcp`, `voice_chat`, `tts_audio_tags`, `goal_judge`, `curator`, `profile_describer`, `triage_specifier`, `kanban_decomposer`). Every auxiliary slot defaults to `provider: auto` (follows main model, then `auxiliary.<task>.fallback_chain`, then `fallback_providers`). (`web_extract` and `session_search` do **not** use an auxiliary LLM; `session_search` is pure SQLite FTS5.)
 
 ```yaml
 # ~/.hermes/config.yaml
@@ -45,7 +46,7 @@ auxiliary:
   compression:
     provider: openrouter
     model: google/gemini-3.5-flash-lite
-  web_extract:
+  vision:
     provider: openrouter
     model: google/gemini-3.5-flash-lite
   curator:
@@ -104,14 +105,14 @@ hermes profile create work                       # Blank agent sharing current A
 hermes profile create work --clone               # Copy config, .env, SOUL.md, skills, memories, plugins (strips messaging bots!)
 hermes profile create work --clone-all           # Full working snapshot (excludes sessions, state.db, cron, checkpoints)
 hermes profile create work --no-skills           # Empty agent with .no-bundled-skills marker
-hermes profile create work --no-credentials      # No keys/logins copied
+hermes profile create work --no-credentials      # No .env API keys copied (still reads root OAuth logins unless re-authed)
 hermes profile use work                          # Sticky default; or pass `hermes -p work ...` / `work chat`
 hermes profile describe work --text "Backend PR reviewer"
 ```
 
 **Important clone rules:**
 - Messaging bot tokens/allowlists are **never cloned** unless `--clone-channels` (prevents polling collisions; refused while multiplexed gateway serves source).
-- Single-use OAuth logins (Nous, Anthropic, Codex, xAI) stay shared via root `~/.hermes/auth.json` unless you run `hermes -p work auth add <provider>`.
+- Single-use OAuth logins (Nous, Anthropic, Codex, xAI) stay shared via root `~/.hermes/auth.json`—even with `--no-credentials`—unless you sign in separately via `hermes -p work auth add <provider>`.
 
 **One-command import from Claude Code, Codex, Cursor, OpenClaw, Grok Bot, OpenBot** (`agent-importers` official plugin):
 ```bash

@@ -58,7 +58,7 @@ tools:
 
 ## Choosing a Programmatic Protocol to Drive Hermes
 
-Hermes ships **4 official programmatic entrypoints** (all driving the same `AIAgent` core except Subscription Proxy):
+Hermes ships **5 programmatic entrypoints** (3 external protocols + in-process Python library driving `AIAgent`, plus the raw Subscription Proxy):
 
 | Integration Surface | Wire / Transport | Use When | Command / Entrypoint |
 |---|---|---|---|

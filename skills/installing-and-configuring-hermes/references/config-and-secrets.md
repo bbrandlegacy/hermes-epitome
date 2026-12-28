@@ -73,7 +73,7 @@ Replaces local `config.yaml` with a layered config plane (Hermes Cloud or on-pre
 | `HERMES_CONFIG_BACKEND=remote` | Enable remote config plane (default `file`) |
 | `HERMES_CONFIG_INSTANCE_ID` | Required instance ID in the plane |
 | `HERMES_CONFIG_REMOTE_URL` | Plane base URL (default `https://config-config.nousresearch.com`) |
-| `GATEWAY_RELAY_IDP_TOKEN_URL` / `CLIENT_ID` / `CLIENT_SECRET` | On-prem OAuth2 client-credentials auth (Hermes Cloud uses `auth.json` Nous token) |
+| `GATEWAY_RELAY_IDP_TOKEN_URL`, `GATEWAY_RELAY_IDP_CLIENT_ID`, `GATEWAY_RELAY_IDP_CLIENT_SECRET` (optional `GATEWAY_RELAY_IDP_SCOPE`) | On-prem OAuth2 client-credentials auth (Hermes Cloud uses `auth.json` Nous token) |
 
 - Fails closed on startup after ~30s of retries (never falls back to local `config.yaml`); polls every 5 minutes; secrets must be written as `${VAR}` references; ignores `/etc/hermes/config.yaml` (keeps `/etc/hermes/.env`).
 - File-editing commands (`hermes config edit`, `profile clone/rename/install`, `backup`, `import`) are refused in remote mode; use `hermes config set`.
@@ -81,7 +81,7 @@ Replaces local `config.yaml` with a layered config plane (Hermes Cloud or on-pre
 ## Agent Distributions & Backup/Transfer
 
 - **Share a complete agent as a git repo:** `hermes profile install <git-url-or-dir>`, `hermes profile update <name>`, `hermes profile info <name>`. Updates personality, skills, cron, MCP, and config while preserving each user's local memories, sessions, and API keys.
-- **Archive/transfer:** `hermes profile export <name>` / `import <tar.gz>`; `hermes backup` / `hermes import <zip>`; `hermes cloud` copies local agents to Hermes Cloud (`--replace` replaces the cloud agent).
+- **Archive/transfer:** `hermes profile export <name>` / `import <tar.gz>`; `hermes backup` / `hermes import <zip>`; `hermes cloud` (defaults to `list`) and `hermes cloud transfer [--replace]` copy local agents to Hermes Cloud.
 
 ## Agent Importer Mapping (`hermes import-agent`)
 

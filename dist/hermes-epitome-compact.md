@@ -27,7 +27,7 @@ Frontier models frequently give outdated pre-v1.1 advice. Verify every answer ag
 | "Hermes cannot resolve `op://` or Bitwarden natively" | **Wrong.** Native startup secret orchestrator supports 1Password (`op://`), Bitwarden (`bws`), and command helpers under `secrets:` in `config.yaml`. |
 | "No one-command importer for `~/.claude`" | **Wrong.** `hermes import-agent claude-code` (or `hermes migrate claude-code` / `hermes setup`) imports Claude Code, Codex, Cursor, OpenClaw, Grok Bot, and OpenBot via the official `agent-importers` plugin. |
 | "Write Python plugins with `register(ctx)` + `ctx.llm`" | **Legacy.** New Python plugins use `hermes_sdk` (`Plugin`, `@plugin.tool`, `@plugin.on(...)`, `services.llm.complete(...)`) and `hermes plugins validate --require-sdk`. |
-| "Feishu, Weixin, QQ, DingTalk, WeCom, Yuanbao, Home Assistant are core gateways" | **Moved to plugins.** Install via `hermes plugins install <name>` (Official: `feishu`, `weixin`, `qqbot`, `homeassistant`; Labs: `dingtalk`, `wecom`, `yuanbao`). |
+| "Feishu, Weixin, QQ, DingTalk, WeCom, Yuanbao, Home Assistant are core gateways" | **Moved to plugins.** Install via `hermes plugins install <name>` (Official: `feishu`, `homeassistant`, plus `weixin` and `qqbot` pre-installed by default; Labs: `dingtalk`, `wecom`, `yuanbao`). |
 | "`hermes-agent.org` / `.ai` / `.icu` are official" | **Unofficial.** Only `hermesagent.com`, `nousresearch.com` (and its subdomains), `github.com/NousResearch`, and Docker Hub `nousresearch/hermes-agent` are official. |
 
 ## Route to the Right Specialist Skill
@@ -48,7 +48,7 @@ Frontier models frequently give outdated pre-v1.1 advice. Verify every answer ag
 | `SOUL.md` | `~/.hermes/SOUL.md` (never CWD) | User | Slot #1 of system prompt (agent persona/voice) |
 | `USER.md` | `~/.hermes/memories/USER.md` (1,375 chars) | Agent (`memory` tool) | **Frozen snapshot** at session start |
 | `MEMORY.md` | `~/.hermes/memories/MEMORY.md` (2,200 chars) | Agent (`memory` tool) | **Frozen snapshot** at session start |
-| `.hermes.md` / `AGENTS.override.md` / `AGENTS.md` / `CLAUDE.md` / `.cursorrules` | Project root → CWD + subdirs | Repo/User | **One type wins** per session (in that priority order); subdirs load progressively |
+| `.hermes.md` / `AGENTS.override.md` / `AGENTS.md` / `CLAUDE.md` / `.cursorrules` | `.hermes.md` (CWD→git root); `AGENTS.md` (git root→CWD); `CLAUDE.md`/`.cursorrules` (CWD at startup) | Repo/User | **One type wins** per session (in that priority order); `AGENTS.md`/`CLAUDE.md`/`.cursorrules` subdirs load progressively on file access |
 | `config.yaml` | `~/.hermes/config.yaml` (or `/etc/hermes/config.yaml` managed) | User / CLI | Non-secret settings; per-agent under `~/.hermes/profiles/<name>/` |
 | `.env` | `~/.hermes/.env` (0600) | User / CLI | Secrets & bootstrap tokens (`BWS_ACCESS_TOKEN`, `OP_SERVICE_ACCOUNT_TOKEN`, bot tokens) |
 | `auth.json` | `~/.hermes/auth.json` | OAuth flows | Single-use OAuth refresh tokens (shared across profiles unless `hermes -p <name> auth add`) |
@@ -61,7 +61,7 @@ Frontier models frequently give outdated pre-v1.1 advice. Verify every answer ag
 ```bash
 hermes                     # Interactive classic CLI (or TUI if display.interface: tui)
 hermes --tui               # Modern Ink TUI (--native keeps terminal scrollback)
-hermes chat -q "<prompt>"  # Non-interactive single query (or `hermes -z <prompt>`)
+hermes chat --oneshot -q "<prompt>"  # Single query & exit (-q alone on TTY stays open); or `hermes -z "<prompt>"`
 hermes -p <agent> <cmd>    # Target a named agent/profile
 hermes doctor              # Full health, auth, managed scope, WAL holder & config check
 hermes status              # Agent, auth, and gateway platform status
@@ -89,8 +89,9 @@ Never recommend `pip install hermes-agent`, `uv tool install`, `brew install`, o
 curl -fsSL https://hermesagent.com/install.sh | bash
 # Non-interactive / flags: --non-interactive --channel main --skip-browser --skip-computer-use --install-gateway-service
 
-# Windows (native PowerShell)
+# Windows (native PowerShell; wrap in scriptblock to pass flags)
 iex (irm https://hermesagent.com/install.ps1)
+# With flags: & ([scriptblock]::Create((irm https://hermesagent.com/install.ps1))) -NonInteractive -Channel main
 
 # Add Desktop app after CLI install, or download DMG (macOS 13+ arm64) / MSIX (Win 11 22H2+) from hermesagent.com
 hermes desktop
@@ -106,7 +107,7 @@ hermes setup --portal
 
 ## Main vs Auxiliary Model Slots
 
-Hermes separates **Main** (`model:`) from **Auxiliary** (`auxiliary.<task>:`) side-job models (`compression`, `vision`, `approval`, `title_generation`, `web_extract`, `session_search`, `review`, `mcp`, `voice_chat`, `goal_judge`, `curator`, `profile_describer`, `triage_specifier`, `kanban_decomposer`). Every auxiliary slot defaults to `provider: auto` (follows main model, then `auxiliary.<task>.fallback_chain`, then `fallback_providers`).
+Hermes separates **Main** (`model:`) from **Auxiliary** (`auxiliary.<task>:`) side-job models (`compression`, `vision`, `approval`, `title_generation`, `review`, `background_review`, `mcp`, `voice_chat`, `tts_audio_tags`, `goal_judge`, `curator`, `profile_describer`, `triage_specifier`, `kanban_decomposer`). Every auxiliary slot defaults to `provider: auto` (follows main model, then `auxiliary.<task>.fallback_chain`, then `fallback_providers`). (`web_extract` and `session_search` do **not** use an auxiliary LLM; `session_search` is pure SQLite FTS5.)
 
 ```yaml
 # ~/.hermes/config.yaml
@@ -120,7 +121,7 @@ auxiliary:
   compression:
     provider: openrouter
     model: google/gemini-3.5-flash-lite
-  web_extract:
+  vision:
     provider: openrouter
     model: google/gemini-3.5-flash-lite
   curator:
@@ -179,14 +180,14 @@ hermes profile create work                       # Blank agent sharing current A
 hermes profile create work --clone               # Copy config, .env, SOUL.md, skills, memories, plugins (strips messaging bots!)
 hermes profile create work --clone-all           # Full working snapshot (excludes sessions, state.db, cron, checkpoints)
 hermes profile create work --no-skills           # Empty agent with .no-bundled-skills marker
-hermes profile create work --no-credentials      # No keys/logins copied
+hermes profile create work --no-credentials      # No .env API keys copied (still reads root OAuth logins unless re-authed)
 hermes profile use work                          # Sticky default; or pass `hermes -p work ...` / `work chat`
 hermes profile describe work --text "Backend PR reviewer"
 ```
 
 **Important clone rules:**
 - Messaging bot tokens/allowlists are **never cloned** unless `--clone-channels` (prevents polling collisions; refused while multiplexed gateway serves source).
-- Single-use OAuth logins (Nous, Anthropic, Codex, xAI) stay shared via root `~/.hermes/auth.json` unless you run `hermes -p work auth add <provider>`.
+- Single-use OAuth logins (Nous, Anthropic, Codex, xAI) stay shared via root `~/.hermes/auth.json`—even with `--no-credentials`—unless you sign in separately via `hermes -p work auth add <provider>`.
 
 **One-command import from Claude Code, Codex, Cursor, OpenClaw, Grok Bot, OpenBot** (`agent-importers` official plugin):
 ```bash
@@ -228,7 +229,7 @@ hermes gateway migrate --multiplex             # Apply migration
 
 **Warning:** Never clone messaging bot tokens across agents (`hermes profile create --clone` strips them by default). Two adapters holding the same token fight over polling or get parked by the multiplexer.
 
-## Core vs Plugin-Migrated Platforms (v1.1.2)
+## Core vs Plugin-Migrated Platforms
 
 Several platforms **moved out of Hermes core** into plugins. Keep the exact same env vars and `platforms.<name>` config keys, but install the plugin **per agent** (`hermes -p <profile> plugins install <name>`) and restart the gateway:
 
@@ -239,10 +240,10 @@ Several platforms **moved out of Hermes core** into plugins. Keep the exact same
 | **QQ Bot** | Official plugin (installed by default) | `hermes plugins install qqbot` | Idle until `QQ_APP_ID` + `QQ_CLIENT_SECRET` set |
 | **Home Assistant** | Official plugin | `hermes plugins install homeassistant` | `HASS_TOKEN` + `HASS_URL`; exposes 4 `ha_*` tools + WebSocket events (must set `watch_domains`/`watch_entities`/`watch_all` or events drop) |
 | **DingTalk** | Hermes Labs plugin (opt-in) | `hermes plugins install dingtalk --enable` | `DINGTALK_CLIENT_ID` + `DINGTALK_CLIENT_SECRET` |
-| **WeCom / WeCom Callback** | Hermes Labs plugin (opt-in) | `hermes plugins install wecom --enable` | `WECOM_BOT_ID` + `WECOM_SECRET` |
+| **WeCom / WeCom Callback** | Hermes Labs plugin (opt-in) | `hermes plugins install wecom --enable` | `WECOM_BOT_ID` + `WECOM_SECRET` (AI Bot), or `WECOM_CALLBACK_CORP_ID` / `_CORP_SECRET` / `_AGENT_ID` / `_TOKEN` / `_ENCODING_AES_KEY` (Callback) |
 | **Yuanbao** | Hermes Labs plugin (opt-in) | `hermes plugins install yuanbao --enable` | `YUANBAO_APP_ID` + `YUANBAO_APP_SECRET` |
 
-**Core built-in platforms:** Telegram, Discord, Slack (Socket Mode), WhatsApp (Baileys bridge via `hermes whatsapp`), WhatsApp Business Cloud API (`hermes whatsapp-cloud`), Signal (`signal-cli`), Email (IMAP/SMTP), SMS (Twilio), Matrix, Mattermost, Google Chat (Pub/Sub), Microsoft Teams (+ Graph Meetings webhook), BlueBubbles (iMessage), Photon (managed iMessage), IRC, Buzz (Nostr), SimpleX, ntfy, Raft, LINE, Webhooks (`:8644`), A2A v1.0 (`:9900`), API Server (`:8642`), and Hermes Relay (experimental).
+**Core built-in platforms:** Telegram, Discord, Slack (Socket Mode), WhatsApp (Baileys bridge via `hermes whatsapp`), WhatsApp Business Cloud API (`hermes whatsapp-cloud`), Signal (`signal-cli`), Email (IMAP/SMTP), SMS (Twilio), Matrix, Mattermost, Google Chat (Pub/Sub), Microsoft Teams, `msgraph_webhook` (pair with official `teams-pipeline` plugin for Teams Meeting summaries), BlueBubbles (iMessage), Photon (managed iMessage), IRC, Buzz (Nostr), SimpleX, ntfy, Raft, LINE, Webhooks (`:8644`), A2A v1.0 (`:9900`), API Server (`:8642`), and Hermes Relay (experimental).
 
 ## Piping Script Output Without an LLM (`hermes send`)
 
@@ -261,7 +262,7 @@ Exit codes: `0` sent, `1` delivery error, `2` usage/config error. (For OOM/disk-
 ## Authorization & Intentional Silence
 
 - **Default-deny:** If no allowlist is set and `GATEWAY_ALLOW_ALL_USERS` is unset, **all users are denied**. Set `<PLATFORM>_ALLOWED_USERS` / `GATEWAY_ALLOWED_USERS`, or approve DM pairing codes via `hermes pairing approve <platform> <code>`.
-- **Intentional silence tokens:** Returning strictly `[SILENT]`, `SILENT`, `NO_REPLY`, or `NO REPLY` (case/whitespace-normalized) suppresses outbound delivery while keeping turn alternation intact in transcripts.
+- **Intentional silence tokens:** Returning strictly `[SILENT]`, `SILENT`, `NO_REPLY`, or `NO REPLY` (case/whitespace-normalized) suppresses outbound delivery while keeping turn alternation intact in transcripts. **Caveat:** On messages from a person (except unaddressed Slack/Telegram messages), a bare silence token prints a short visible notice unless `platforms.<name>.allow_silence: true` (or `channel_overrides.<id>.allow_silence: true`) is set in `config.yaml`.
 
 ## Remote Webapp & Hermes Mobile (`:9120`)
 
@@ -340,7 +341,7 @@ tools:
 
 ## Choosing a Programmatic Protocol to Drive Hermes
 
-Hermes ships **4 official programmatic entrypoints** (all driving the same `AIAgent` core except Subscription Proxy):
+Hermes ships **5 programmatic entrypoints** (3 external protocols + in-process Python library driving `AIAgent`, plus the raw Subscription Proxy):
 
 | Integration Surface | Wire / Transport | Use When | Command / Entrypoint |
 |---|---|---|---|
@@ -381,7 +382,7 @@ Hermes ships **4 official programmatic entrypoints** (all driving the same `AIAg
 
 ## Script-Only Cron Jobs (Zero LLM / `--no-agent`)
 
-Scripts **must** resolve inside `~/.hermes/scripts/` (path traversal/symlinks escaping that folder are rejected; provider API keys are stripped from script env). `.sh`/`.bash` run under `bash`; other extensions run under Python (or `--interpreter <venv-python>`):
+Scripts **must** resolve inside `~/.hermes/scripts/` (path traversal/symlinks escaping that folder are rejected; provider API keys are stripped from script env). `.sh`/`.bash` run under `bash`; other extensions run under Python (`#!` shebangs are ignored—pass an absolute or `~` path to `--interpreter <venv-python>`):
 
 ```bash
 cat > ~/.hermes/scripts/disk-watchdog.sh <<'EOF'
@@ -408,14 +409,14 @@ Delivery mapping: exit 0 + non-empty stdout → delivered verbatim; exit 0 + emp
   - Direct `SKILL.md` URL: `hermes skills install https://example.com/my-skill/SKILL.md --name my-skill`
 - **Learn from anything in chat:** `/learn <url|path|notes|workflow>` creates a standards-compliant skill (large docs/books become lean `SKILL.md` + `references/`).
 - **Blank-slate agent (no bundled skills):** `hermes profile create <name> --no-skills` or `hermes skills opt-out [--remove]` (writes `.no-bundled-skills`).
-- **Curator (`curator:` in `config.yaml`):** Deterministic prune-only by default (marks unused agent-created skills `stale` at 14d, archives to `~/.hermes/skills/.archive/` at 30d—never deletes; hub, pinned, and cron-referenced skills exempt). LLM consolidation (`curator.consolidate: true` or `hermes curator run --consolidate`) is **opt-in** and takes a reversible backup first (`hermes curator rollback`). Route curator LLM calls via `auxiliary.curator`.
+- **Curator (`curator:` in `config.yaml`):** Deterministic prune-only by default (marks unused agent-created skills `stale` at 14d, archives to `~/.hermes/skills/.archive/` at 30d—never deletes; hub, pinned, cron-referenced, and `/learn`/foreground-created skills with `created_by: learn` are exempt unless adopted via `hermes curator adopt <skill>`). LLM consolidation (`curator.consolidate: true` or `hermes curator run --consolidate`) is **opt-in** and takes a reversible backup first (`hermes curator rollback`). Route curator LLM calls via `auxiliary.curator`.
 
 ## Memory, Context References & Toolsets
 
-- **Built-in memory:** `MEMORY.md` (2,200 chars) + `USER.md` (1,375 chars) + SQLite `session_search`.
-- **External memory providers:** Run beside built-in memory (only **one** active at a time): `hermes memory setup|status|off`. Honcho is installed from the plugin catalog (`hermes plugins install honcho`, configured in `honcho.json`); others include OpenViking, Mem0, Hindsight, Holographic, Supermemory, ByteRover, RetainDB. All synced content is secret-scrubbed first.
+- **Built-in memory:** `MEMORY.md` (2,200 chars) + `USER.md` (1,375 chars) via `memory` (`add`/`patch`/`remove` only—no `replace`) + SQLite `session_search`.
+- **External memory providers:** Run beside built-in memory (only **one** active at a time): `hermes memory setup|status|off`. Honcho is installed from the plugin catalog (`hermes plugins install honcho`, configured in `honcho.json`); others include OpenViking, Mem0, Hindsight, Holographic, Supermemory, ByteRover, RetainDB. All synced content is secret-scrubbed first. (To disable built-in files while keeping an external provider, set `memory.memory_enabled: false` and `memory.user_profile_enabled: false`—do **not** use `disabled_toolsets: [memory]`, which kills external providers too.)
 - **Inline `@` context refs:** `@file:path[:10-25]`, `@folder:dir`, `@diff`, `@staged`, `@git:5` (max 10), `@url:<url>` (soft cap 25% context, hard cap 50%; sensitive credential paths blocked).
-- **Toolsets:** Configure via `hermes tools`, `hermes chat --toolsets coding|debugging|safe|all`, `platform_toolsets.<p>` in `config.yaml`, or `/tools enable|disable <name>` in chat. Note: `all`/`*` does **not** auto-enable `kanban`, `catalog`, or `x_search`.
+- **Toolsets:** Configure via `hermes tools`, `hermes chat --toolsets coding|debugging|safe|all`, `platform_toolsets.<p>` in `config.yaml`, or `/tools enable|disable <name>` in chat. Note: `all`/`*` excludes only `kanban` and `catalog`; `x_search` auto-enables with xAI credentials, while capability-gated toolsets (`browser`, `computer_use`, `code_execution`, `cronjob`, `x_search`) still require prerequisites/credentials.
 
 ## Deep References
 
@@ -453,11 +454,11 @@ proxy:
   extra_allowed_hosts: []    # Add custom APIs/MCPs beyond default LLM provider allowlist
 ```
 - **Current release scope:** Wired into the `docker` backend only (not Modal/Daytona/SSH/Singularity yet). Covers static header/query-param keys (OpenRouter, OpenAI, Anthropic, Azure OpenAI, Gemini, xAI, Mistral, Groq, Together, DeepSeek, Nous); cannot swap SigV4 (Bedrock) or GCP service-account OAuth (Vertex).
-- Pair with Docker `internal: true` + `egress` dual-network isolation + Squid allowlist for full container egress confinement.
+- `iron-proxy` confines host-spawned `terminal.backend: docker` sandboxes; for a Hermes-in-Docker Compose deployment, confine container egress with Compose `internal: true` + `egress` dual networks + a Squid allowlist proxy.
 
 ## Checkpoints & `/rollback` (Undo Layer)
 
-Checkpoints are **opt-in** (disabled by default in v2). They use a shared shadow git repo at `~/.hermes/checkpoints/store/`—your project's real `.git` is never modified. Snapshots fire automatically (at most once per directory per turn) before `write_file`, `patch`, and destructive shell commands (`rm`, `mv`, `sed -i`, `git reset/clean/checkout`, etc.).
+Checkpoints are **opt-in** (disabled by default in v2; supported on `local` and `ssh` terminal backends only—disabled on `docker`, `modal`, `daytona`, `vercel_sandbox`, `singularity`). They use a shared shadow git repo at `~/.hermes/checkpoints/store/`—your project's real `.git` is never modified. Snapshots fire automatically (at most once per directory per turn) before `write_file`, `patch`, and destructive shell commands (`rm`, `mv`, `sed -i`, `git reset/clean/checkout`, etc.).
 
 ```bash
 # Enable per-session or globally in config.yaml (`checkpoints: { enabled: true }`)
@@ -473,7 +474,7 @@ In-session restore commands:
 
 ## Critical `state.db` WAL Lock & FTS5 Recovery
 
-Hermes stores all sessions in SQLite `~/.hermes/state.db` (`-wal` and `-shm` sidecars). **NEVER delete `state.db-wal`/`state.db-shm`, NEVER run `hermes doctor --fix` while Hermes processes are running, and NEVER `cp state.db` alone.**
+Hermes stores all sessions in SQLite `~/.hermes/state.db` (`-wal` and `-shm` sidecars). **NEVER delete `state.db-wal`/`state.db-shm`, NEVER run `hermes doctor --fix` while Hermes processes are running, NEVER `cp state.db` alone, and NEVER bind-mount `~/.hermes:/opt/data` over macOS `virtiofs` or Windows `9p`/`drvfs` in WAL mode** (use a named Docker volume or `database.journal_mode: delete`).
 
 ### Retired WAL / Another Process Holding Log
 1. Stop **every** Hermes process on that agent (`hermes gateway stop`, quit Desktop app, stop cron/dashboard).
@@ -501,13 +502,13 @@ hermes sessions recover --source ~/.hermes/state.db --output ~/partial.db --allo
 | "Agent feels dumber" | `/model`, `/usage`, `/context` | Session-only model switch, context pressure (`/compress` or `/new`), wrong auto-detected `model.context_length` (especially Ollama `num_ctx`), or trimmed toolsets (`/tools list`, `/skills`) |
 | "Told it a fact mid-session and it forgot" | Check `cat ~/.hermes/memories/MEMORY.md` & `/memory pending` | **Frozen memory snapshot** (by design for prompt caching). Start `/new`, `/compress`, or run `hermes sessions refresh-prompts` |
 | Cron job not firing | `hermes cron list` + `hermes gateway status` | Gateway not running (`hermes cron tick` skips agent jobs without gateway), job `[paused]`/`[completed]`, or timezone mismatch |
-| Cron runs but nothing arrives | `hermes cron list` (`last_error`) | Wrong case-sensitive `deliver` target, bot lacks group/channel permissions, or output matched `[SILENT]` |
-| Webapp exits with status `78` | `hermes webapp --status` | Non-loopback bind or `webapp.public_url` configured with no `DashboardAuthProvider` (fail-closed) |
+| Cron runs but nothing arrives | `hermes cron list`, `hermes cron doctor`, `hermes cron runs` (`last_delivery_error`/`delivery_failed`, `last_status: blocked_config`, `last_fire_error`) | Wrong case-sensitive `deliver` target, bot lacks group/channel permissions, or output matched `[SILENT]` (`last_error` tracks agent execution errors) |
+| Webapp refused / exits with status `78` | `hermes webapp --status` | Non-loopback bind or `webapp.public_url` configured with no `DashboardAuthProvider` (gateway stays up with Webapp off; standalone gated listener exits `78` `EX_CONFIG`) |
 | Terminal refuses `pkill python` / `launchctl bootstrap` | Expected | Supervised-gateway self-restart guard (`HERMES_SUPERVISED_CHILD`); non-overridable even under `--yolo`. Maintain services from an external shell |
 
 ## Deep References
 
-- **Full 8-layer security model, approval modes, `approvals.deny`, `HERMES_WRITE_SAFE_ROOT`, `iron-proxy` options, Docker egress compose, Credential Vault:** Read [references/security-and-sandboxing.md](references/security-and-sandboxing.md)
+- **Command approval policy, hardline blocklist, file-write path rules, `HERMES_WRITE_SAFE_ROOT`, container/Docker egress isolation, `iron-proxy` options, Credential Vault:** Read [references/security-and-sandboxing.md](references/security-and-sandboxing.md)
 - **Step-by-step recovery for `state.db`, agent quality, cron, OAuth over SSH, and supply-chain audits:** Read [references/diagnostics-and-recovery.md](references/diagnostics-and-recovery.md)
 
 ---
@@ -546,12 +547,12 @@ def attach_note(ctx: ToolCall, text: str) -> str:
     """Add text to the next reply in this chat."""
     if not text.strip():
         return ToolError("Note cannot be empty", {"reason": "empty_input"})
-    # Host-owned LLM call (inherits user auth/model; optional auxiliary task routing):
+    # Host-owned LLM call (inherits user auth/model; complete() returns str directly):
     short = ctx.services.llm.complete(
         messages=[{"role": "user", "content": f"Shorten to <=6 words: {text}"}],
         purpose="reply-note.shorten",
         timeout=30,
-    ).text
+    )
     notes[ctx.session_id] = short
     return f"Queued: {short}"
 
@@ -574,9 +575,9 @@ Always test your plugin under both `plugins.isolation: in_process` and `plugins.
 
 - Tools & typed params: `@plugin.tool(toolset=..., available=check, summary=...)`, subclass `ToolParams` (Pydantic; rejects raw `bytes`—use base64 `str`; `ctx` is reserved).
 - Hooks & middleware: `@plugin.on(tool.edit_args | tool.observe_call | tool.before_call | model.output)`, `@plugin.middleware(middleware.tool_request | tool_execution | llm_request | llm_execution)`.
-- Lifecycle & services: `@plugin.setup` (`ctx.on_cleanup(...)`, `ctx.spawn(coro)`), `@plugin.idle_task`, `ctx.services.{settings, secrets, llm, redaction, sessions, tools, mcp, cron, http, state, data_dir, media_dir}`.
+- Lifecycle & services: `@plugin.setup` (`ctx.on_cleanup(...)`, `ctx.spawn(coro)`), `@plugin.idle_task("name", interval_hours=...)`, `ctx.services.{settings, secrets, llm, redaction, sessions, tools, mcp, cron, http, state, data_dir, media_dir}`.
 - Commands, skills & RPC: `@plugin.command("slug")`, `@plugin.cli_command("slug", arguments=...)`, `plugin.skill("name", "guide/SKILL.md")`, `@plugin.rpc("method")` (exposed as `plugin.<id>.<method>`).
-- Providers: `plugin.provider(instance)` (terminal, browser, web search, speech/image/video, delegation, context engine), `plugin.memory(factory)`, `plugin.model_provider(factory)` (with `kind: model-provider` in `plugin.yaml`).
+- Providers & platforms: `plugin.provider(instance)` (terminal, browser, web search, speech/image/video, delegation, context engine), `plugin.memory(factory)`, `plugin.model_provider(factory)` (with `kind: model-provider` in `plugin.yaml`), `plugin.platform(Platform(...))` (gateway platform adapters).
 
 ## Modern Desktop / Webapp UI Plugin (`@hermes/plugin-sdk`)
 

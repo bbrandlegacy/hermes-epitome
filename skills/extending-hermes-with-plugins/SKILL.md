@@ -35,12 +35,12 @@ def attach_note(ctx: ToolCall, text: str) -> str:
     """Add text to the next reply in this chat."""
     if not text.strip():
         return ToolError("Note cannot be empty", {"reason": "empty_input"})
-    # Host-owned LLM call (inherits user auth/model; optional auxiliary task routing):
+    # Host-owned LLM call (inherits user auth/model; complete() returns str directly):
     short = ctx.services.llm.complete(
         messages=[{"role": "user", "content": f"Shorten to <=6 words: {text}"}],
         purpose="reply-note.shorten",
         timeout=30,
-    ).text
+    )
     notes[ctx.session_id] = short
     return f"Queued: {short}"
 
@@ -63,9 +63,9 @@ Always test your plugin under both `plugins.isolation: in_process` and `plugins.
 
 - Tools & typed params: `@plugin.tool(toolset=..., available=check, summary=...)`, subclass `ToolParams` (Pydantic; rejects raw `bytes`—use base64 `str`; `ctx` is reserved).
 - Hooks & middleware: `@plugin.on(tool.edit_args | tool.observe_call | tool.before_call | model.output)`, `@plugin.middleware(middleware.tool_request | tool_execution | llm_request | llm_execution)`.
-- Lifecycle & services: `@plugin.setup` (`ctx.on_cleanup(...)`, `ctx.spawn(coro)`), `@plugin.idle_task`, `ctx.services.{settings, secrets, llm, redaction, sessions, tools, mcp, cron, http, state, data_dir, media_dir}`.
+- Lifecycle & services: `@plugin.setup` (`ctx.on_cleanup(...)`, `ctx.spawn(coro)`), `@plugin.idle_task("name", interval_hours=...)`, `ctx.services.{settings, secrets, llm, redaction, sessions, tools, mcp, cron, http, state, data_dir, media_dir}`.
 - Commands, skills & RPC: `@plugin.command("slug")`, `@plugin.cli_command("slug", arguments=...)`, `plugin.skill("name", "guide/SKILL.md")`, `@plugin.rpc("method")` (exposed as `plugin.<id>.<method>`).
-- Providers: `plugin.provider(instance)` (terminal, browser, web search, speech/image/video, delegation, context engine), `plugin.memory(factory)`, `plugin.model_provider(factory)` (with `kind: model-provider` in `plugin.yaml`).
+- Providers & platforms: `plugin.provider(instance)` (terminal, browser, web search, speech/image/video, delegation, context engine), `plugin.memory(factory)`, `plugin.model_provider(factory)` (with `kind: model-provider` in `plugin.yaml`), `plugin.platform(Platform(...))` (gateway platform adapters).
 
 ## Modern Desktop / Webapp UI Plugin (`@hermes/plugin-sdk`)
 

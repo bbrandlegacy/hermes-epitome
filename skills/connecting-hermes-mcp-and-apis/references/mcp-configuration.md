@@ -17,7 +17,7 @@
 | `enabled` | both | `true`; `false` skips server completely |
 | `timeout` / `connect_timeout` | both | Tool call timeout (`300`s) / initial connect (`60`s) |
 | `lazy` | both | `false`; when `true`, registers tools from on-disk schema cache and spawns/connects only on first call (requires one initial live connect) |
-| `supports_parallel_tool_calls` | both | `false`; opt-in concurrent calls per server |
+| `supports_parallel_tool_calls` | both | `false`; opt-in concurrent calls per server (overlaps only on Streamable HTTP when **both** `sampling.enabled: false` and `elicitation.enabled: false`, which default to `true`; stdio/SSE always serialize) |
 | `single_instance` | stdio | `false`; allows only one live child system-wide for single-writer datastores |
 | `keepalive_interval` | both | Ping seconds (min 5s; HTTP default `180`, stdio off unless set) |
 | `idle_timeout_seconds`, `max_lifetime_seconds` | stdio | Recycle stdio children after idle time or max age (`0` disables; also accepted under `lifecycle:`) |
@@ -41,11 +41,12 @@
 
 - **`trust: untrusted`:** Prompts before every tool call (ignores server-declared `readOnlyHint: true`). Offers Allow Once, Session, or Always (`mcp:<server>/<tool>` in `command_allowlist`). Skipped by `--yolo`/`/yolo`/`approvals.mode: off`, **except** `spend_limit`, `elicitation`, and `events` subscriptions which ALWAYS prompt (and fail closed in headless cron/`chat -q`).
 - **`trust: full`:** Only `readOnlyHint: true` tools transparently replay after an idle transport expiry; unannotated write-capable tools return `outcome_uncertain` so the agent verifies state before retrying.
-- **Managing connections conversationally:** The `connections` toolset (`manage_connections`) lets the agent install, authorize, rename, and toggle hosted Nous connectors and plain `mcp_servers` behind user approval cards.
+- **Managing connections conversationally:** The `connections` toolset (`manage_connections`) lets the agent `display`/`status`/`connect`/`reconnect`/`rename` hosted Nous connectors (disconnects happen in the Portal) and `install`/`enable`/`disable`/`remove`/`authorize` plain `mcp_servers` (`mcp: true`) behind user approval cards.
 - **Nous Portal Cloud MCP:** Connect Hermes to the Nous Portal MCP server to list, start, stop, and manage Hermes Cloud instances conversationally.
 
 ## OAuth Over SSH & Managed Connectors
 
 When running Hermes on a remote server/container over SSH and completing browser OAuth (for MCP servers with `auth: oauth`, Spotify, etc.):
 - Forward the local callback port over SSH (`ssh -L <port>:127.0.0.1:<port> user@host`) before triggering the login flow, or copy the callback URL/code back as prompted.
-- For **Nous Tool Gateway**, run `hermes setup --portal` once to replace separate search/image/TTS/browser/Modal API keys, or mix with personal backends via `hermes tools`.
+- **Auto-reload timeout trap:** Editing `~/.hermes/config.yaml` inside a running session triggers auto-reload with a 30s timeout (too short for interactive browser OAuth)—run `hermes mcp login <server>` from a fresh terminal instead.
+- For **Nous Tool Gateway**, run `hermes setup --portal` once to replace separate search/image/TTS/browser API keys, or mix with personal backends via `hermes tools` (Modal is an optional add-on configured separately via `hermes setup terminal` or `terminal.backend: modal`).

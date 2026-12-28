@@ -21,9 +21,9 @@ Requires Hermes Agent `>= 1.1.0` (`hermes_sdk.API_VERSION == "0.1.0-beta"`). Pub
 | Goal | Declaration | Return Type |
 |---|---|---|
 | Replace full tool args before schema validation | `@plugin.middleware(middleware.tool_request)` | `middleware.ReplaceArgs(...)` or `None` |
-| Patch specific tool arguments | `@plugin.on(tool.edit_args)` | `ModifyArgs({...})` |
+| Patch specific tool arguments | `@plugin.on(tool.edit_args)` | `ModifyArgs({...})` (from `hermes_sdk.hooks`) |
 | Read-only tool observation (never vetoes) | `@plugin.on(tool.observe_call)` | `None` |
-| Block or require approval after validation | `@plugin.on(tool.before_call)` | `ToolBlock(...)`, `RequestApproval(...)`, or `None` (block beats approval) |
+| Block or require approval after validation | `@plugin.on(tool.before_call)` | `ToolBlock(...)`, `RequestApproval(...)` (from `hermes_sdk.hooks`), or `None` (block beats approval) |
 | Wrap checked tool execution | `@plugin.middleware(middleware.tool_execution)` | Forward `next_call()` once or `middleware.Return(...)` |
 | Edit/block outbound LLM request or effort | `@plugin.middleware(middleware.llm_request)` | `middleware.ReplaceRequest(event.request, reasoning=middleware.EffortEdit("high"))` or `middleware.BlockRequest(message=...)` |
 | Observe LLM attempt | `@plugin.middleware(middleware.llm_execution)` | Must return exact `Forward` from `next_call()` |
@@ -37,12 +37,12 @@ Requires Hermes Agent `>= 1.1.0` (`hermes_sdk.API_VERSION == "0.1.0-beta"`). Pub
 Keep per-activation state inside `@plugin.setup` (never module globals) and pass JSON-serializable defaults (`None`, not `object()` sentinels) to `services.state.get()` / `services.settings.get()` so `plugins.isolation: host` works cleanly:
 
 - `services.settings`: reads `plugins.entries.<id>.settings` → `config` → `plugins.<id>`; writes to first location only.
-- `services.secrets.get(name)` / `set(name, val)`: restricted to declared `requires_env` names; respects admin pins.
-- `services.llm.complete(messages, task=..., purpose=..., temperature=..., timeout=...)` (and `complete_structured` / async variants): host-owned credentials, fail-closed trust gate (cannot override user's provider/model unless operator opted in).
+- `services.secrets.get(name)` / `set(name, val)`: restricted to declared `requires_env` and `optional_env` names; respects admin pins.
+- `services.llm.complete(messages, task=..., purpose=..., temperature=..., timeout=...)` / `acomplete(...)` return `str` directly (do NOT access `.text`); use `structured(...)` / `astructured(...)` for `Completion` (`complete_structured` is legacy `ctx.llm` only). Host-owned credentials, fail-closed trust gate (cannot override user's provider/model unless operator opted in).
 - `services.sessions`: list/search/read messages in serving profile; deletion refuses busy sessions.
 - `services.tools.call(name, args)` / `services.mcp.call(server, tool, args)` (requires server in plugin's `mcp_allowlist`).
 - `services.cron.create(schedule, prompt)`: scoped strictly to this plugin's own cron jobs.
-- `services.http.request`: host-validated destinations + declared auth.
+- `services.http.request`: host-validated destinations + declared auth (non-OAuth requests never follow redirects and refuse responses `>10 MiB`).
 - `services.data_dir` / `services.media_dir("audio")` (emit `MEDIA:<path>` to deliver files) / `services.state` (JSON KV store).
 
 ## Public Subagent Lifecycle API (`agent.subagent_lifecycle`)
@@ -76,5 +76,5 @@ Every observer hook payload carries `telemetry_schema_version = "hermes.observer
 
 ## Legacy `register(ctx)` Migration & Catalog Submission
 
-- Legacy `ctx.llm`, `ctx.register_memory_provider`, `ctx.register_context_engine`, `ctx.register_terminal_environment_provider`, `ctx.register_delegation_provider`, and `hermes_state.SessionDB` (removed in v1.3.0; use `persistence_assembly.Persistence` or `services.sessions`) are deprecated for new plugins.
-- Plugin Catalog admission enforces: valid `plugin.yaml`, public-API-only imports (`hermes plugins validate`), offline unit tests (`hermes_sdk.testing`), clean `in_process` + `host` isolation behavior, declared Python deps in `pyproject.toml` (installed by PM—never invoke `pip` at runtime), and application declarations when an MCP server fronts a desktop app.
+- Legacy `ctx.llm`, `ctx.register_memory_provider`, `ctx.register_context_engine`, `ctx.register_terminal_environment_provider`, `ctx.register_delegation_provider`, and `hermes_state.SessionDB` (removed no earlier than `v1.3.0`; use `persistence_assembly.Persistence` or `services.sessions`) are deprecated for new plugins.
+- Plugin Catalog admission **enforces**: valid `plugin.yaml`, `hermes plugins validate --install-deps` (`--require-sdk` after grace period), 40-char git SHA pins, no self-updaters or unscannable binaries, and declared Python deps in `pyproject.toml` (installed by PM—never invoke `pip` at runtime). **Recommended authoring checks:** offline unit tests (`hermes_sdk.testing`) and clean behavior under both `in_process` and `host` isolation. (Note: `application-declarations` loader integration is not auto-read yet.)

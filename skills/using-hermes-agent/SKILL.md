@@ -20,7 +20,7 @@ Frontier models frequently give outdated pre-v1.1 advice. Verify every answer ag
 | "Hermes cannot resolve `op://` or Bitwarden natively" | **Wrong.** Native startup secret orchestrator supports 1Password (`op://`), Bitwarden (`bws`), and command helpers under `secrets:` in `config.yaml`. |
 | "No one-command importer for `~/.claude`" | **Wrong.** `hermes import-agent claude-code` (or `hermes migrate claude-code` / `hermes setup`) imports Claude Code, Codex, Cursor, OpenClaw, Grok Bot, and OpenBot via the official `agent-importers` plugin. |
 | "Write Python plugins with `register(ctx)` + `ctx.llm`" | **Legacy.** New Python plugins use `hermes_sdk` (`Plugin`, `@plugin.tool`, `@plugin.on(...)`, `services.llm.complete(...)`) and `hermes plugins validate --require-sdk`. |
-| "Feishu, Weixin, QQ, DingTalk, WeCom, Yuanbao, Home Assistant are core gateways" | **Moved to plugins.** Install via `hermes plugins install <name>` (Official: `feishu`, `weixin`, `qqbot`, `homeassistant`; Labs: `dingtalk`, `wecom`, `yuanbao`). |
+| "Feishu, Weixin, QQ, DingTalk, WeCom, Yuanbao, Home Assistant are core gateways" | **Moved to plugins.** Install via `hermes plugins install <name>` (Official: `feishu`, `homeassistant`, plus `weixin` and `qqbot` pre-installed by default; Labs: `dingtalk`, `wecom`, `yuanbao`). |
 | "`hermes-agent.org` / `.ai` / `.icu` are official" | **Unofficial.** Only `hermesagent.com`, `nousresearch.com` (and its subdomains), `github.com/NousResearch`, and Docker Hub `nousresearch/hermes-agent` are official. |
 
 ## Route to the Right Specialist Skill
@@ -41,7 +41,7 @@ Frontier models frequently give outdated pre-v1.1 advice. Verify every answer ag
 | `SOUL.md` | `~/.hermes/SOUL.md` (never CWD) | User | Slot #1 of system prompt (agent persona/voice) |
 | `USER.md` | `~/.hermes/memories/USER.md` (1,375 chars) | Agent (`memory` tool) | **Frozen snapshot** at session start |
 | `MEMORY.md` | `~/.hermes/memories/MEMORY.md` (2,200 chars) | Agent (`memory` tool) | **Frozen snapshot** at session start |
-| `.hermes.md` / `AGENTS.override.md` / `AGENTS.md` / `CLAUDE.md` / `.cursorrules` | Project root → CWD + subdirs | Repo/User | **One type wins** per session (in that priority order); subdirs load progressively |
+| `.hermes.md` / `AGENTS.override.md` / `AGENTS.md` / `CLAUDE.md` / `.cursorrules` | `.hermes.md` (CWD→git root); `AGENTS.md` (git root→CWD); `CLAUDE.md`/`.cursorrules` (CWD at startup) | Repo/User | **One type wins** per session (in that priority order); `AGENTS.md`/`CLAUDE.md`/`.cursorrules` subdirs load progressively on file access |
 | `config.yaml` | `~/.hermes/config.yaml` (or `/etc/hermes/config.yaml` managed) | User / CLI | Non-secret settings; per-agent under `~/.hermes/profiles/<name>/` |
 | `.env` | `~/.hermes/.env` (0600) | User / CLI | Secrets & bootstrap tokens (`BWS_ACCESS_TOKEN`, `OP_SERVICE_ACCOUNT_TOKEN`, bot tokens) |
 | `auth.json` | `~/.hermes/auth.json` | OAuth flows | Single-use OAuth refresh tokens (shared across profiles unless `hermes -p <name> auth add`) |
@@ -54,7 +54,7 @@ Frontier models frequently give outdated pre-v1.1 advice. Verify every answer ag
 ```bash
 hermes                     # Interactive classic CLI (or TUI if display.interface: tui)
 hermes --tui               # Modern Ink TUI (--native keeps terminal scrollback)
-hermes chat -q "<prompt>"  # Non-interactive single query (or `hermes -z <prompt>`)
+hermes chat --oneshot -q "<prompt>"  # Single query & exit (-q alone on TTY stays open); or `hermes -z "<prompt>"`
 hermes -p <agent> <cmd>    # Target a named agent/profile
 hermes doctor              # Full health, auth, managed scope, WAL holder & config check
 hermes status              # Agent, auth, and gateway platform status

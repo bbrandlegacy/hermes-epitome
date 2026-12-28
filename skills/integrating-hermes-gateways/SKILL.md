@@ -23,7 +23,7 @@ hermes gateway migrate --multiplex             # Apply migration
 
 **Warning:** Never clone messaging bot tokens across agents (`hermes profile create --clone` strips them by default). Two adapters holding the same token fight over polling or get parked by the multiplexer.
 
-## Core vs Plugin-Migrated Platforms (v1.1.2)
+## Core vs Plugin-Migrated Platforms
 
 Several platforms **moved out of Hermes core** into plugins. Keep the exact same env vars and `platforms.<name>` config keys, but install the plugin **per agent** (`hermes -p <profile> plugins install <name>`) and restart the gateway:
 
@@ -34,10 +34,10 @@ Several platforms **moved out of Hermes core** into plugins. Keep the exact same
 | **QQ Bot** | Official plugin (installed by default) | `hermes plugins install qqbot` | Idle until `QQ_APP_ID` + `QQ_CLIENT_SECRET` set |
 | **Home Assistant** | Official plugin | `hermes plugins install homeassistant` | `HASS_TOKEN` + `HASS_URL`; exposes 4 `ha_*` tools + WebSocket events (must set `watch_domains`/`watch_entities`/`watch_all` or events drop) |
 | **DingTalk** | Hermes Labs plugin (opt-in) | `hermes plugins install dingtalk --enable` | `DINGTALK_CLIENT_ID` + `DINGTALK_CLIENT_SECRET` |
-| **WeCom / WeCom Callback** | Hermes Labs plugin (opt-in) | `hermes plugins install wecom --enable` | `WECOM_BOT_ID` + `WECOM_SECRET` |
+| **WeCom / WeCom Callback** | Hermes Labs plugin (opt-in) | `hermes plugins install wecom --enable` | `WECOM_BOT_ID` + `WECOM_SECRET` (AI Bot), or `WECOM_CALLBACK_CORP_ID` / `_CORP_SECRET` / `_AGENT_ID` / `_TOKEN` / `_ENCODING_AES_KEY` (Callback) |
 | **Yuanbao** | Hermes Labs plugin (opt-in) | `hermes plugins install yuanbao --enable` | `YUANBAO_APP_ID` + `YUANBAO_APP_SECRET` |
 
-**Core built-in platforms:** Telegram, Discord, Slack (Socket Mode), WhatsApp (Baileys bridge via `hermes whatsapp`), WhatsApp Business Cloud API (`hermes whatsapp-cloud`), Signal (`signal-cli`), Email (IMAP/SMTP), SMS (Twilio), Matrix, Mattermost, Google Chat (Pub/Sub), Microsoft Teams (+ Graph Meetings webhook), BlueBubbles (iMessage), Photon (managed iMessage), IRC, Buzz (Nostr), SimpleX, ntfy, Raft, LINE, Webhooks (`:8644`), A2A v1.0 (`:9900`), API Server (`:8642`), and Hermes Relay (experimental).
+**Core built-in platforms:** Telegram, Discord, Slack (Socket Mode), WhatsApp (Baileys bridge via `hermes whatsapp`), WhatsApp Business Cloud API (`hermes whatsapp-cloud`), Signal (`signal-cli`), Email (IMAP/SMTP), SMS (Twilio), Matrix, Mattermost, Google Chat (Pub/Sub), Microsoft Teams, `msgraph_webhook` (pair with official `teams-pipeline` plugin for Teams Meeting summaries), BlueBubbles (iMessage), Photon (managed iMessage), IRC, Buzz (Nostr), SimpleX, ntfy, Raft, LINE, Webhooks (`:8644`), A2A v1.0 (`:9900`), API Server (`:8642`), and Hermes Relay (experimental).
 
 ## Piping Script Output Without an LLM (`hermes send`)
 
@@ -56,7 +56,7 @@ Exit codes: `0` sent, `1` delivery error, `2` usage/config error. (For OOM/disk-
 ## Authorization & Intentional Silence
 
 - **Default-deny:** If no allowlist is set and `GATEWAY_ALLOW_ALL_USERS` is unset, **all users are denied**. Set `<PLATFORM>_ALLOWED_USERS` / `GATEWAY_ALLOWED_USERS`, or approve DM pairing codes via `hermes pairing approve <platform> <code>`.
-- **Intentional silence tokens:** Returning strictly `[SILENT]`, `SILENT`, `NO_REPLY`, or `NO REPLY` (case/whitespace-normalized) suppresses outbound delivery while keeping turn alternation intact in transcripts.
+- **Intentional silence tokens:** Returning strictly `[SILENT]`, `SILENT`, `NO_REPLY`, or `NO REPLY` (case/whitespace-normalized) suppresses outbound delivery while keeping turn alternation intact in transcripts. **Caveat:** On messages from a person (except unaddressed Slack/Telegram messages), a bare silence token prints a short visible notice unless `platforms.<name>.allow_silence: true` (or `channel_overrides.<id>.allow_silence: true`) is set in `config.yaml`.
 
 ## Remote Webapp & Hermes Mobile (`:9120`)
 

@@ -9,7 +9,7 @@
 
 ## Multiplexing vs Standalone Multi-Agent Gateways
 
-- **Default (multiplexed):** One host gateway started from the default agent (`hermes gateway start`) serves all non-standalone local profiles and ticks every local agent's cron store.
+- **Default (multiplexed):** One host gateway started from the default agent (`hermes gateway start`) serves all non-standalone local profiles and ticks every local agent's cron store. (`gateway.multiplex_profiles: false` is retired and auto-rewritten to `true`; secondary `gateway start`/`install` refuses unless `--force` or per-agent `gateway.standalone: true`.) Gateway sessions never load repo-local `./.hermes/plugins/` even with `HERMES_ENABLE_PROJECT_PLUGINS=true`.
 - **Migrate legacy per-profile gateways:** Run `hermes gateway migrate --multiplex --dry-run` (surfaces duplicate bot-token blockers before touching units), then `hermes gateway migrate --multiplex`.
 - **Opt an agent out to its own gateway/port/sign-in:** Set `gateway.standalone: true` in that agent's `config.yaml`, then manage it with `hermes -p <name> gateway install|start|stop|status`.
 - **Take over or force:** `hermes gateway run --replace` replaces the active owner; `hermes gateway stop --all` stops host plus leftover per-agent gateways.
@@ -29,7 +29,7 @@ WEBHOOK_SECRET=your-global-hmac-secret
 - Health check: `curl http://localhost:8644/health` → `{"status": "ok", "platform": "webhook"}`.
 - Endpoint format: `POST http://<host>:8644/webhooks/<route-name>`.
 - Define routes statically under `platforms.webhook.extra.routes` in `config.yaml` or dynamically via `hermes webhook subscribe`.
-- **Security default:** The `hermes-webhook` platform toolset is restricted to read-only safe tools (`web_search`, `web_extract`, `vision_analyze`, `clarify`) with no terminal/file/browser access unless explicitly widened; `approvals.unattended_mode` defaults to `deny`.
+- **Security default:** The `hermes-webhook` platform toolset restricts built-in tools to read-only safe tools (`web_search`, `web_extract`, `vision_analyze`, `clarify`) with no terminal/file/browser access unless explicitly widened, and `approvals.unattended_mode` defaults to `deny`. **Critical MCP caveat:** Every enabled MCP server IS still exposed to webhook runs by default unless explicitly excluded with `platform_toolsets: { webhook: [hermes-webhook, no_mcp] }` in `config.yaml` (and running `hermes tools enable/disable --platform webhook` silently strips `no_mcp`).
 
 ## Agent-to-Agent Protocol (`A2A` v1.0, `:9900`)
 

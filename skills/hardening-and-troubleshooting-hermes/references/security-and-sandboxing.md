@@ -32,12 +32,16 @@ security:
 
 - **Hardline blocklist (always-on floor):** Blocks `rm -rf /`, fork bombs, `mkfs.*` on mounted root, `dd` to `/dev/sd*`, Windows `format C:`/`Clear-Disk`/`Restart-Computer`, and pipe-to-shell at rootfs regardless of `--yolo`, `approvals.mode: off`, or allowlists.
 - **Always-prompting `osascript`:** Even in `smart` mode, destructive/opaque `osascript` always escalates to manual approval.
-- **Preapproved-only chat (`/approvals preapproved`):** Instantly refuses any command/tool/MCP prompt in one chat without changing `config.yaml`; cannot be activated while YOLO is on.
+- **Preapproved-only chat (`/approvals preapproved`):** Instantly refuses any command/tool/MCP prompt in one chat without changing `config.yaml`; rejected by TUI & Desktop pickers and cannot be activated while YOLO is on.
+- **Unattended & `approvals.tools` nuances:** `cron_mode`, `single_query_mode`, and `unattended_mode: deny` also block unattended remote repo writes (`gh pr merge`, `gh release create/delete/edit`, `gh api` mutations, `git push` to `main`/`master`/`--all`/`--mirror`). Human-invoked `hermes -z` auto-approves flagged commands (except hardline & `approvals.deny`), whereas agent-spawned `hermes -z`/`-q` obeys `single_query_mode: deny`. `approvals.tools` `ask` rules fire even under `--yolo`/`/yolo`/`approvals.mode: off` and fail closed headless.
 - **Supervised-gateway guard (`HERMES_SUPERVISED_CHILD`):** Blocks gateway self-restarts, interpreter-wide kills (`pkill python`, `taskkill /IM python.exe`), and macOS `launchctl submit|bootstrap` from inside the terminal tool. Use `process(action="kill")` or explicit PIDs instead.
+
+- **Container backend nuance:** Container backends (`docker`, `modal`, `daytona`, `vercel_sandbox`, `singularity`) skip `smart`/`manual` dangerous-command approval checks—only `approvals.deny` still applies. On Docker Desktop, containers can still reach host loopback unless `terminal.docker_network: false`.
 
 ## File-Write Sandbox & Sensitive Path Protection
 
-- `write_file` and `patch` unconditionally block OS credential stores (`~/.ssh/`, `~/.aws/`, `~/.kube/`, `/etc/sudoers`, `~/.netrc`), Hermes credential stores (`auth.json`, `.env`, pairing data), and project secret files (`.env`, `.env.local`, `.envrc`).
+- **Hard-blocked (read + write):** OS credential stores (`~/.ssh/*` private keys/`authorized_keys`/etc.—**except** `~/.ssh/config`, which is **approval-gated**—plus `~/.aws/`, `~/.kube/`, `/etc/sudoers`, `~/.netrc`) and Hermes secret stores (`.env`, `vault/`, `pairing/`, `mcp-tokens/`, `browser-profile/`, `.anthropic_oauth.json`, `auth/google_oauth.json`).
+- **Read-denied but writable** (agent can create/edit them, cannot read values back): Hermes `auth.json`, `config.yaml`, `webhook_subscriptions.json`, and project `.env`/`.env.local`/`.env.production`/`.envrc`.
 - Restrict all writes to approved directory prefixes via `HERMES_WRITE_SAFE_ROOT`:
   ```bash
   export HERMES_WRITE_SAFE_ROOT=/path/to/project:/home/you/.hermes
@@ -48,14 +52,14 @@ security:
 
 Built-in `terminal.backend` values: `local`, `docker`, `ssh` (`TERMINAL_SSH_HOST`, `TERMINAL_SSH_USER`, `TERMINAL_SSH_KEY`), `modal`, `daytona`, `vercel_sandbox` (plus plugins like Singularity/Apptainer).
 - Docker containers drop Linux capabilities, set `no-new-privileges`, bound PIDs, and cap tmpfs.
-- **Docker Compose egress segmentation:** Replace `network_mode: host` with two networks—`internal` (`internal: true`, no internet) for agent + dashboard, and `egress` for gateway + a Squid allowlist proxy (`HTTP_PROXY=http://egress-proxy:3128`, allowlisting only LLM API + messaging domains via `http_access allow CONNECT allowed_hosts` and `http_access deny all`).
+- **Docker Compose egress segmentation (for Hermes-in-Docker Compose deployments, distinct from host-side `iron-proxy`):** Replace `network_mode: host` with two networks—`internal` (`internal: true`, no internet) for agent + dashboard, and `egress` for a Squid allowlist proxy, with `gateway` dual-homed on both networks. Set **both** `HTTP_PROXY` and `HTTPS_PROXY` to `http://egress-proxy:3128` plus `NO_PROXY`, allowlisting only LLM API + messaging domains via `http_access allow CONNECT allowed_hosts` and `http_access deny all`.
 
 ## `iron-proxy` Egress Firewall Details
 
-- Files under `~/.hermes/proxy/`: `ca.crt` (mounted into Docker at `/etc/ssl/certs/hermes-egress-ca.crt`), `proxy.yaml`, `mappings.json`.
-- Auto-exported inside Docker: `HTTPS_PROXY`, `HTTP_PROXY`, `REQUESTS_CA_BUNDLE`, `SSL_CERT_FILE`, `CURL_CA_BUNDLE`, `NODE_EXTRA_CA_CERTS`, `NODE_OPTIONS=--use-openssl-ca`, `--add-host=host.docker.internal:host-gateway`, plus provider env vars containing opaque tokens and `HERMES_PROXY_TOKEN_<ENV>` diagnostic aliases.
+- Files under `~/.hermes/proxy/`: `ca.crt` (mounted into Docker at `/etc/ssl/certs/hermes-egress-ca.crt`), `proxy.yaml`, `mappings.json`. After editing `extra_allowed_hosts`, run `hermes egress setup` and `reload`/`restart`.
+- Auto-exported inside Docker: `HTTPS_PROXY`, `HTTP_PROXY`, `REQUESTS_CA_BUNDLE`, `SSL_CERT_FILE`, `CURL_CA_BUNDLE`, `NODE_EXTRA_CA_CERTS`, `NODE_OPTIONS=--use-openssl-ca`, `--add-host=host.docker.internal:host-gateway`, plus provider env vars containing opaque tokens and `HERMES_PROXY_TOKEN_<ENV>` diagnostic aliases. (Under `enforce_on_docker: true`, `docker_env`/`docker_forward_env`/`docker_extra_args` overriding proxy/provider vars fail container start; Node.js code setting an explicit `ca` or opening raw sockets bypasses `HTTPS_PROXY`.)
 - **Default SSRF deny CIDRs:** `127.0.0.0/8`, `::1/128`, `169.254.0.0/16` (cloud IMDS), `fe80::/10`, RFC1918 (`10/8`, `172.16/12`, `192.168/16`), `fc00::/7`, `::ffff:0:0/96`, `100.64.0.0/10`, `198.18.0.0/15`. Override via `proxy.upstream_deny_cidrs` (`[]` only for hermetic local tests).
-- Never binds `0.0.0.0` (loopback on macOS/Win Docker Desktop; `docker0` bridge on Linux). Pins `metrics.listen: 127.0.0.1:0` so metrics never collide with `tunnel_port: 9090`.
+- Never binds `0.0.0.0` (loopback on macOS/Win Docker Desktop; `docker0` bridge on Linux—on Linux `ufw`, allow `docker0` on both `tunnel_port` `9090` and `tunnel_port + 1` `9091`). Pins `metrics.listen: 127.0.0.1:0` so metrics never collide with `tunnel_port: 9090`.
 
 ## Browser Credential Vault (`hermes vault`)
 

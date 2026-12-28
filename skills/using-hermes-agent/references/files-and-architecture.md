@@ -44,11 +44,11 @@ Only **one** project context type loads per session:
 1. `.hermes.md` / `HERMES.md` (walks up to git root)
 2. `AGENTS.override.md` (personal gitignored override; replaces sibling `AGENTS.md`)
 3. `AGENTS.md` (git root → CWD merged chain, deeper files last)
-4. `CLAUDE.md`
+4. `CLAUDE.md` (CWD at startup; progressive subdirs via `SubdirectoryHintTracker`)
 5. `.cursorrules` and `.cursor/rules/*.mdc` (CWD only)
 
 - **Outside a git repo**, only CWD is inspected—parent directories like `$HOME` or `/tmp` never leak in.
-- **Progressive subdirectory discovery** (`SubdirectoryHintTracker`): when tools access files in subdirectories, Hermes walks up to 5 ancestors and appends newly discovered `AGENTS.md`/`CLAUDE.md`/`.cursorrules` to the tool result (capped at 32,000 chars per hint) without mutating the startup system prompt.
+- **Progressive subdirectory discovery** (`SubdirectoryHintTracker`): when tools access files in subdirectories, Hermes walks up to 5 ancestors and appends newly discovered `AGENTS.md`/`CLAUDE.md`/`.cursorrules` (not `.hermes.md` or `AGENTS.override.md`) to the tool result (capped at 32,000 chars per hint) without mutating the startup system prompt.
 - All context files and `SOUL.md` pass through a prompt-injection scanner and symlink boundary checks (targets outside git root/CWD or on the credential deny-list are skipped).
 
 ### `SOUL.md` vs `USER.md` vs `MEMORY.md`
@@ -61,7 +61,7 @@ Only **one** project context type loads per session:
 Hermes keeps the startup system prompt byte-identical across turns to preserve ~75–90% prompt-cache discounts:
 - `SOUL.md`, startup context files, skills index, and `MEMORY.md`/`USER.md` snapshots are frozen at session start.
 - Rebuilds occur only on `/new`, `/compress` (auto or manual), or `hermes sessions refresh-prompts` (for continuing gateway chats).
-- Mid-session `/model` switches, automatic provider fallbacks, `/reload mcp`, and moving between Desktop HUD and main window change the cache key or tool array and cause a one-time full-context re-read (`model.switch_context_confirm_tokens: 100000` guards accidental switches on large sessions).
+- Mid-session `/model` switches (`/model --once` invalidates cache **twice**—switch out and switch back), automatic provider fallbacks, `/reload mcp`, and moving between Desktop HUD and main window change the cache key or tool array and cause a one-time full-context re-read (`model.switch_context_confirm_tokens: 100000` guards accidental switches on large sessions).
 
 ## Official Domains & Phishing Verification
 

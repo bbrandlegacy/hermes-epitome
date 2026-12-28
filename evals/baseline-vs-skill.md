@@ -29,7 +29,7 @@ Every skill in `hermes-epitome` was validated using fresh-context subagents (Gem
   - Claimed *"Hermes loads `~/.hermes/.env` as plain key/value dotenv and does not resolve `op://` URIs by itself"* and told the user to wrap `hermes` in external `op run` / `bws run` scripts (missed native `secrets.onepassword` / `secrets.bitwarden` startup resolution).
   - Claimed *"Hermes provides `hermes claw migrate` for OpenClaw, not a dedicated one-shot importer for `~/.claude`"* and generated manual `cp` / YAML translation steps (missed `hermes migrate claude-code` / `hermes import-agent claude-code` via `agent-importers`).
   - Recommended manual `HERMES_HOME` env exports and custom service units instead of `hermes profile create work` + `gateway.standalone: true`.
-- **GREEN result (3/3):** Exact `auxiliary.compression`/`web_extract` YAML + `hermes config set` reset to `auto`, native `secrets.onepassword` (`op://`) and `secrets.bitwarden` YAML + CLI setup, `hermes profile create work` + `gateway.standalone: true`, and `hermes migrate claude-code` / `hermes import-agent claude-code --sync`.
+- **GREEN result (3/3):** Exact `auxiliary.compression` YAML + `hermes config set` reset to `auto`, native `secrets.onepassword` (`op://`) and `secrets.bitwarden` YAML + CLI setup, `hermes profile create work` + `gateway.standalone: true`, and `hermes migrate claude-code` / `hermes import-agent claude-code --sync`. *(Note: the subsequent 7-auditor QA pass against `llms-full.txt` removed obsolete `web_extract`/`session_search` auxiliary examples in favor of `vision:` and added `tts_audio_tags` / `background_review`.)*
 
 ### Suite 3 — MCP, Programmatic Protocols, Script Cron, Gateways
 - **RED failures:**
@@ -43,3 +43,11 @@ Every skill in `hermes-epitome` was validated using fresh-context subagents (Gem
 - **RED failures:**
   - Total 0/4 blind spot: could not name or configure `iron-proxy` (`hermes egress`), `/rollback` shadow-git checkpoints, `hermes_sdk` (`Plugin`, `@plugin.tool`, `@plugin.on(model.output, hold_stream=True)`, `services.llm.complete`, `hermes plugins validate --require-sdk`), or `@hermes/plugin-sdk` (and did not know legacy `hermes dashboard` is deprecated).
 - **GREEN result (4/4):** Exact `hermes egress` + `proxy:` YAML, opt-in `--checkpoints` + `/rollback` commands, runnable `hermes_sdk` Python plugin + `hermes plugins validate --require-sdk`, and runnable `@hermes/plugin-sdk` uncompiled ESM plugin using `jsx`/`jsxs` with clear warning against deprecated `hermes dashboard`.
+
+## Post-Eval Line-by-Line QA Audit (7 Parallel Subagents vs. `llms-full.txt`)
+
+After the RED → GREEN evaluation, 7 domain-dedicated subagents audited every skill, reference, root router, and web-UI prompt line-by-line against the full 129,269-line official `llms-full.txt` (277 articles; 765+ verified PASS checks) and resolved **50 confirmed discrepancies** plus **40 high-impact operational caveats**, including:
+- Removing obsolete `web_extract` / `session_search` auxiliary slots (and adding `tts_audio_tags`, `background_review`, and `auxiliary.compression` context-window sizing rules).
+- Fixing `ctx.services.llm.complete(...)` returning `str` directly (removing buggy `.text` call) and replacing legacy `complete_structured` with `structured()`/`astructured()`.
+- Clarifying `hermes chat -q` (stays open on TTY) vs `--oneshot`/`-Q` and root `hermes -z`, `hermes secrets` split subcommands, `hermes hooks list|test|revoke|doctor` (no `approve`), and `batch_runner.py` (`--dataset_file`/`--batch_size`/`--run_name`).
+- Fixing file-write sensitivity rules (`~/.ssh/config` approval-gated; `auth.json`/`config.yaml`/project `.env` read-denied but writable), webhook default MCP exposure (`no_mcp`), Email `EMAIL_AUTHSERV_ID` silent-drop behavior, Kanban `protocol_violation` vs `crashed` thresholds, `Idempotency-Key` `409 idempotency_key_conflict` on `/v1/runs`, and Docker `virtiofs`/`9p` WAL corruption rules.
