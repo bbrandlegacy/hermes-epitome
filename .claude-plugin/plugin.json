@@ -1,0 +1,23 @@
+{
+  "name": "hermes-epitome",
+  "version": "1.1.2",
+  "description": "Distilled progressive-disclosure skills pack for frontier models operating, integrating, securing, and extending Nous Research's Hermes Agent (v1.1.2).",
+  "author": {
+    "name": "bbrandlegacy",
+    "url": "https://github.com/bbrandlegacy"
+  },
+  "repository": "https://github.com/bbrandlegacy/hermes-epitome",
+  "license": "MIT",
+  "keywords": [
+    "hermes-agent",
+    "nous-research",
+    "agent-skills",
+    "mcp",
+    "acp",
+    "claude-code",
+    "gemini",
+    "chatgpt",
+    "codex"
+  ],
+  "skills": "./skills"
+}

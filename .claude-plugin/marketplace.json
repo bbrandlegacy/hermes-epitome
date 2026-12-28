@@ -1,0 +1,19 @@
+{
+  "name": "hermes-epitome",
+  "owner": {
+    "name": "bbrandlegacy",
+    "url": "https://github.com/bbrandlegacy"
+  },
+  "metadata": {
+    "description": "Progressive-disclosure skills pack distilling Hermes Agent v1.1.2 documentation (~1.96M tokens) for Claude Code, Gemini, Codex, Cursor, and ChatGPT.",
+    "version": "1.1.2"
+  },
+  "plugins": [
+    {
+      "name": "hermes-epitome",
+      "source": "./",
+      "description": "7-skill Hermes Agent v1.1.2 mastery pack: CLI, config, providers, secrets, gateways, MCP/ACP/API, automation, iron-proxy security, state.db recovery, Python/Desktop SDKs.",
+      "version": "1.1.2"
+    }
+  ]
+}
