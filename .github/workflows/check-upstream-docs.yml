@@ -1,0 +1,95 @@
+name: Check Upstream Hermes Docs
+
+on:
+  schedule:
+    # Weekly on Mondays at 14:00 UTC
+    - cron: "0 14 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check-drift:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compare upstream Hermes release and llms.txt against baseline
+        id: drift
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          import re
+          import subprocess
+          import urllib.request
+          from pathlib import Path
+
+          baseline = json.loads(Path(".github/upstream-baseline.json").read_text(encoding="utf-8"))
+
+          def fetch(url: str, headers=None) -> bytes:
+              req = urllib.request.Request(url, headers=headers or {"User-Agent": "hermes-epitome-drift-check"})
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  return resp.read()
+
+          rel_raw = fetch(f"https://api.github.com/repos/{baseline['upstream_repo']}/releases/latest")
+          rel_data = json.loads(rel_raw.decode("utf-8"))
+          latest_tag = rel_data.get("tag_name", "unknown")
+
+          llms_bytes = fetch(baseline["llms_txt_url"])
+          llms_sha = hashlib.sha256(llms_bytes).hexdigest()
+          llms_text = llms_bytes.decode("utf-8", errors="replace")
+          urls = sorted(set(re.findall(r"https://[^\s\)\]]+", llms_text)))
+
+          tag_changed = latest_tag != baseline["release_tag"]
+          docs_changed = llms_sha != baseline["llms_txt_sha256"]
+
+          print(f"Baseline tag: {baseline['release_tag']} | Latest tag: {latest_tag}")
+          print(f"Baseline llms.txt SHA: {baseline['llms_txt_sha256'][:12]} | Live SHA: {llms_sha[:12]}")
+          print(f"Baseline URL count: {baseline['url_count']} | Live URL count: {len(urls)}")
+
+          if not tag_changed and not docs_changed:
+              print("No upstream drift detected.")
+              raise SystemExit(0)
+
+          title = f"Upstream drift detected: Hermes {latest_tag} (llms.txt {llms_sha[:8]})"
+          existing = subprocess.check_output(
+              ["gh", "issue", "list", "--state", "open", "--label", "upstream-drift", "--json", "title"],
+              text=True,
+          )
+          if any(item.get("title") == title for item in json.loads(existing)):
+              print(f"Issue already open for {title}; skipping.")
+              raise SystemExit(0)
+
+          # Ensure label exists (ignore error if already present)
+          subprocess.run(
+              ["gh", "label", "create", "upstream-drift", "--color", "C83E2B", "--description", "Upstream Hermes Agent docs or release changed"],
+              check=False,
+          )
+
+          body = "\n".join([
+              "Automated weekly check detected changes in upstream Hermes Agent:",
+              "",
+              f"- **Release tag:** `{baseline['release_tag']}` -> `{latest_tag}` ({'CHANGED' if tag_changed else 'unchanged'})",
+              f"- **`llms.txt` SHA-256:** `{baseline['llms_txt_sha256'][:12]}` -> `{llms_sha[:12]}` ({'CHANGED' if docs_changed else 'unchanged'})",
+              f"- **`llms.txt` URL count:** `{baseline['url_count']}` -> `{len(urls)}`",
+              "",
+              "### Refresh Checklist",
+              "1. Download fresh `https://hermesagent.com/docs/llms.txt` and `llms-full.txt`.",
+              "2. Audit affected skills & references and update `.github/upstream-baseline.json`.",
+              "3. Run `python3 scripts/verify_pack.py && python3 scripts/build_bundles.py`.",
+              "4. Tag a new release with refreshed `dist/` bundles.",
+          ])
+
+          subprocess.run(
+              ["gh", "issue", "create", "--title", title, "--label", "upstream-drift", "--body", body],
+              check=True,
+          )
+          print(f"Opened drift issue: {title}")
+          PY

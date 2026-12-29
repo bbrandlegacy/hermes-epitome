@@ -1,5 +1,7 @@
 # hermes-epitome
 
+![hermes-epitome — 277 Hermes Agent v1.1.2 docs distilled into 7 progressive-disclosure skills](assets/social-preview.png)
+
 **Distilled, progressive-disclosure skills pack and frontier-model digest for [Nous Research's Hermes Agent](https://github.com/NousResearch/hermes-agent) (`v1.1.2`).**
 
 Hermes Agent's official documentation (`https://hermesagent.com/docs/llms-full.txt`) spans **277 articles (~7.85 MB / ~1.96M tokens)**—too large to paste into a conversation and fast-evolving enough that frontier models routinely hallucinate retired commands, wrong YAML schemas, and deprecated plugin APIs.
@@ -16,7 +18,7 @@ Hermes Agent's official documentation (`https://hermesagent.com/docs/llms-full.t
 
 **Empirical lift (fresh Gemini Flash subagents, 15 v1.1.2 tasks, zero web access):**
 - **Without pack (RED baseline):** `2.5 / 15` (**17%**) — hallucinated `/heartbeat`, blocked `skills.sh`/`clawhub.ai`, manual `op run` wrappers, missing `~/.claude` importer, missing `iron-proxy`, `/rollback`, `hermes_sdk`, and `@hermes/plugin-sdk`.
-- **With `hermes-epitome` (GREEN):** `15 / 15` (**100%**) — plus a **7-subagent line-by-line QA audit** directly against the 129,269-line `llms-full.txt` (`765+` checks verified; `50` discrepancies and `40` operational caveats resolved). Full report in [`evals/baseline-vs-skill.md`](evals/baseline-vs-skill.md).
+- **With `hermes-epitome` (GREEN):** `15 / 15` (**100%**) — plus a **7-subagent line-by-line QA audit** directly against the 129,269-line `llms-full.txt` (`765+` checks verified; `50` discrepancies and `40` operational caveats resolved). Full report in [`evals/baseline-vs-skill.md`](evals/baseline-vs-skill.md), or run the 5-prompt before/after test yourself in [`evals/creator-torture-test.md`](evals/creator-torture-test.md).
 
 ---
 
@@ -86,7 +88,9 @@ hermes-epitome/
 │   ├── hermes-epitome-compact.md          # Compiled 7-skill digest (~11.1k tokens)
 │   ├── hermes-epitome-complete.md         # Full 7-skill + 15-reference compendium (~37.0k tokens)
 │   └── prompts/                           # Paste-ready instructions for ChatGPT, Claude.ai, Gemini Gems
-├── evals/baseline-vs-skill.md             # RED → GREEN empirical accuracy report
+├── evals/
+│   ├── baseline-vs-skill.md               # RED → GREEN empirical accuracy report + 7-subagent QA log
+│   └── creator-torture-test.md            # 90-second 5-prompt before/after benchmark
 └── scripts/
     ├── verify_pack.py                     # agentskills.io frontmatter, link & TOC validator
     └── build_bundles.py                   # Deterministic dist/ bundle compiler

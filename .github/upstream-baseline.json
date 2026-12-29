@@ -1,0 +1,9 @@
+{
+  "upstream_repo": "NousResearch/hermes-agent",
+  "release_tag": "v1.1.2",
+  "llms_txt_url": "https://hermesagent.com/docs/llms.txt",
+  "llms_txt_sha256": "d83b7de09d665472e99f12e2df2a61d9c04a147af2515532bc3bd3f45355d5a3",
+  "docs_count": 277,
+  "url_count": 280,
+  "captured_at": "2026-12-28"
+}
